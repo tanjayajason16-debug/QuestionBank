@@ -20,9 +20,10 @@ interface CsvImportProps {
   onCancel: () => void
 }
 
-const CSV_TEMPLATE = `category,grade,difficulty,question,image_url,option_a,option_b,option_c,option_d,correct_answer,explanation
-Matematika SMP,8,medium,"Jika 2x + 5 = 15, maka nilai x adalah ...",,3,5,7,10,B,"Kurangi 5 dari kedua sisi sehingga 2x = 10. Kemudian bagi kedua sisi dengan 2 sehingga x = 5."
-Bahasa Indonesia,8,easy,"Antonim dari kata 'besar' adalah ...",,tinggi,kecil,panjang,luas,B,"Kata 'kecil' merupakan lawan kata atau antonim dari 'besar'."
+const CSV_TEMPLATE = `category,grade,difficulty,question_type,question,image_url,option_a,option_b,option_c,option_d,correct_answer,explanation
+Matematika SMP,8,medium,single,"Jika 2x + 5 = 15, maka nilai x adalah ...",,3,5,7,10,B,"Kurangi 5 dari kedua sisi sehingga 2x = 10. Kemudian bagi kedua sisi dengan 2 sehingga x = 5."
+Matematika SMP,8,medium,multiple,"Manakah bilangan prima di bawah ini? (Pilih semua yang benar)",,2,4,7,9,"A,C","Bilangan prima hanya memiliki tepat dua faktor (1 dan dirinya sendiri), yaitu 2 dan 7."
+Bahasa Indonesia,8,easy,single,"Antonim dari kata 'besar' adalah ...",,tinggi,kecil,panjang,luas,B,"Kata 'kecil' merupakan lawan kata atau antonim dari 'besar'."
 `
 
 export function CsvImport({ categories, onImportComplete, onCancel }: CsvImportProps) {
@@ -128,7 +129,8 @@ export function CsvImport({ categories, onImportComplete, onCancel }: CsvImportP
           <p className="font-semibold text-blue-800 mb-2">Format CSV</p>
           <div className="space-y-1 text-blue-700">
             <p><code className="bg-blue-100 px-1 rounded">difficulty</code>: easy / medium / hard</p>
-            <p><code className="bg-blue-100 px-1 rounded">correct_answer</code>: A / B / C / D</p>
+            <p><code className="bg-blue-100 px-1 rounded">question_type</code>: opsional — <code className="bg-blue-100 px-1 rounded">single</code> (default) atau <code className="bg-blue-100 px-1 rounded">multiple</code> (PG Kompleks)</p>
+            <p><code className="bg-blue-100 px-1 rounded">correct_answer</code>: A / B / C / D, atau pisahkan dengan koma untuk PG Kompleks (contoh: <code className="bg-blue-100 px-1 rounded">&quot;A,C&quot;</code>)</p>
             <p><code className="bg-blue-100 px-1 rounded">image_url</code>: opsional, kosongkan jika tidak ada</p>
           </div>
           <Button
@@ -248,7 +250,7 @@ export function CsvImport({ categories, onImportComplete, onCancel }: CsvImportP
                 <div key={r.rowNumber} className="text-xs bg-green-50 border border-green-200 rounded-lg p-2">
                   <p className="font-medium text-green-800 truncate">{r.data.question}</p>
                   <p className="text-green-600 mt-0.5">
-                    {r.data.category} · Kelas {r.data.grade} · {r.data.difficulty}
+                    {r.data.category} · Kelas {r.data.grade} · {r.data.difficulty} · {r.data.question_type === 'multiple' ? 'PG Kompleks' : 'PG Tunggal'} · Kunci: {r.data.correct_answer}
                   </p>
                 </div>
               ))}

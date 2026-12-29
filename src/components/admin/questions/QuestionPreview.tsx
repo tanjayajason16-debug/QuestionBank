@@ -1,5 +1,6 @@
 import React from 'react'
-import { DifficultyBadge } from '@/components/ui/Badge'
+import { DifficultyBadge, QuestionTypeBadge } from '@/components/ui/Badge'
+import { parseAnswerKeys } from '@/lib/answers'
 import type { Question, Category } from '@/types/database'
 import Image from 'next/image'
 
@@ -17,11 +18,13 @@ export function QuestionPreview({ question }: QuestionPreviewProps) {
     question.option_d,
   ]
 
-  const correctIndex = ['A', 'B', 'C', 'D'].indexOf(question.correct_answer)
+  const correctKeys = parseAnswerKeys(question.correct_answer)
+  const isMultiple = question.question_type === 'multiple'
 
   return (
     <div className="space-y-4 text-gray-900 dark:text-gray-100">
       <div className="flex items-center gap-2 flex-wrap">
+        <QuestionTypeBadge type={question.question_type} />
         <DifficultyBadge difficulty={question.difficulty} />
         <span className="text-xs text-gray-500 dark:text-gray-400">Kelas {question.grade}</span>
         {question.categories && (
@@ -30,6 +33,12 @@ export function QuestionPreview({ question }: QuestionPreviewProps) {
           </span>
         )}
       </div>
+
+      {isMultiple && (
+        <p className="text-xs text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/60 rounded-lg px-3 py-2">
+          Pilihan ganda kompleks: pilih semua jawaban yang benar ({correctKeys.join(', ')}).
+        </p>
+      )}
 
       <p className="text-gray-900 dark:text-white font-medium leading-relaxed">{question.question}</p>
 
@@ -46,29 +55,33 @@ export function QuestionPreview({ question }: QuestionPreviewProps) {
       )}
 
       <div className="space-y-2">
-        {options.map((opt, i) => (
-          <div
-            key={i}
-            className={`flex items-start gap-3 p-3 rounded-lg border text-sm transition-colors ${
-              i === correctIndex
-                ? 'border-green-400 dark:border-green-600 bg-green-50 dark:bg-green-950/40'
-                : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
-            }`}
-          >
-            <span
-              className={`flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                i === correctIndex
-                  ? 'bg-green-500 text-white'
-                  : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+        {options.map((opt, i) => {
+          const key = OPTION_LABELS[i]
+          const isCorrect = correctKeys.includes(key)
+          return (
+            <div
+              key={key}
+              className={`flex items-start gap-3 p-3 rounded-lg border text-sm transition-colors ${
+                isCorrect
+                  ? 'border-green-400 dark:border-green-600 bg-green-50 dark:bg-green-950/40'
+                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
               }`}
             >
-              {OPTION_LABELS[i]}
-            </span>
-            <span className={i === correctIndex ? 'text-green-800 dark:text-green-300 font-medium' : 'text-gray-700 dark:text-gray-300'}>
-              {opt}
-            </span>
-          </div>
-        ))}
+              <span
+                className={`flex-shrink-0 w-6 h-6 ${isMultiple ? 'rounded-md' : 'rounded-full'} flex items-center justify-center text-xs font-bold ${
+                  isCorrect
+                    ? 'bg-green-500 text-white'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
+                }`}
+              >
+                {key}
+              </span>
+              <span className={isCorrect ? 'text-green-800 dark:text-green-300 font-medium' : 'text-gray-700 dark:text-gray-300'}>
+                {opt}
+              </span>
+            </div>
+          )
+        })}
       </div>
 
       <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-lg">

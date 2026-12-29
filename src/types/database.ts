@@ -70,13 +70,14 @@ export type Database = {
           category_id: string
           grade: number
           difficulty: 'easy' | 'medium' | 'hard'
+          question_type: 'single' | 'multiple'
           question: string
           image_url: string | null
           option_a: string
           option_b: string
           option_c: string
           option_d: string
-          correct_answer: 'A' | 'B' | 'C' | 'D'
+          correct_answer: string
           explanation: string
           created_at: string
           updated_at: string
@@ -86,13 +87,14 @@ export type Database = {
           category_id: string
           grade: number
           difficulty: 'easy' | 'medium' | 'hard'
+          question_type?: 'single' | 'multiple'
           question: string
           image_url?: string | null
           option_a: string
           option_b: string
           option_c: string
           option_d: string
-          correct_answer: 'A' | 'B' | 'C' | 'D'
+          correct_answer: string
           explanation: string
           created_at?: string
           updated_at?: string
@@ -102,13 +104,14 @@ export type Database = {
           category_id?: string
           grade?: number
           difficulty?: 'easy' | 'medium' | 'hard'
+          question_type?: 'single' | 'multiple'
           question?: string
           image_url?: string | null
           option_a?: string
           option_b?: string
           option_c?: string
           option_d?: string
-          correct_answer?: 'A' | 'B' | 'C' | 'D'
+          correct_answer?: string
           explanation?: string
           created_at?: string
           updated_at?: string
@@ -330,8 +333,9 @@ export type Database = {
           id: string
           attempt_id: string
           question_id: string
-          selected_answer: 'A' | 'B' | 'C' | 'D' | null
+          selected_answer: string | null
           is_correct: boolean | null
+          points_earned: number
           is_flagged: boolean
           answered_at: string | null
           created_at: string
@@ -341,8 +345,9 @@ export type Database = {
           id?: string
           attempt_id: string
           question_id: string
-          selected_answer?: 'A' | 'B' | 'C' | 'D' | null
+          selected_answer?: string | null
           is_correct?: boolean | null
+          points_earned?: number
           is_flagged?: boolean
           answered_at?: string | null
           created_at?: string
@@ -352,8 +357,9 @@ export type Database = {
           id?: string
           attempt_id?: string
           question_id?: string
-          selected_answer?: 'A' | 'B' | 'C' | 'D' | null
+          selected_answer?: string | null
           is_correct?: boolean | null
+          points_earned?: number
           is_flagged?: boolean
           answered_at?: string | null
           created_at?: string
@@ -385,6 +391,7 @@ export type Attempt = Database['public']['Tables']['attempts']['Row']
 export type Answer = Database['public']['Tables']['answers']['Row']
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
+export type QuestionType = 'single' | 'multiple'
 export type CorrectAnswer = 'A' | 'B' | 'C' | 'D'
 export type ExamStatus = 'draft' | 'active' | 'inactive' | 'expired'
 export type AttemptStatus = 'in_progress' | 'submitted' | 'expired'

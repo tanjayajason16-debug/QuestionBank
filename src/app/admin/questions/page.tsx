@@ -9,7 +9,8 @@ import { Dialog, ConfirmDialog } from '@/components/ui/Dialog'
 import {
   Table, TableHead, TableBody, TableRow, TableHeader, TableCell, TableEmpty,
 } from '@/components/ui/Table'
-import { DifficultyBadge } from '@/components/ui/Badge'
+import { DifficultyBadge, QuestionTypeBadge } from '@/components/ui/Badge'
+import { formatAnswerLabel } from '@/lib/answers'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { TableSkeleton } from '@/components/ui/LoadingSpinner'
@@ -38,6 +39,7 @@ export default function QuestionsPage() {
   const [filterCategory, setFilterCategory] = useState('')
   const [filterGrade, setFilterGrade] = useState('')
   const [filterDifficulty, setFilterDifficulty] = useState('')
+  const [filterType, setFilterType] = useState('')
   const [page, setPage] = useState(1)
 
   // Selection state (Gmail-style)
@@ -70,6 +72,7 @@ export default function QuestionsPage() {
     if (filterCategory) query = query.eq('category_id', filterCategory)
     if (filterGrade) query = query.eq('grade', parseInt(filterGrade))
     if (filterDifficulty) query = query.eq('difficulty', filterDifficulty)
+    if (filterType) query = query.eq('question_type', filterType)
 
     const from = (page - 1) * PAGE_SIZE
     const to = from + PAGE_SIZE - 1
@@ -81,13 +84,13 @@ export default function QuestionsPage() {
     setQuestions((data as QuestionWithCategory[]) ?? [])
     setTotal(count ?? 0)
     setLoading(false)
-  }, [supabase, search, filterCategory, filterGrade, filterDifficulty, page])
+  }, [supabase, search, filterCategory, filterGrade, filterDifficulty, filterType, page])
 
   useEffect(() => { loadCategories() }, [loadCategories])
   useEffect(() => {
     setPage(1)
     setSelectedIds(new Set())
-  }, [search, filterCategory, filterGrade, filterDifficulty])
+  }, [search, filterCategory, filterGrade, filterDifficulty, filterType])
   useEffect(() => { loadQuestions() }, [loadQuestions])
 
   // Manage header checkbox indeterminate state
@@ -205,23 +208,24 @@ export default function QuestionsPage() {
 
   function handleExport() {
     if (questions.length === 0) { toast.error('Tidak ada data untuk diekspor'); return }
-    const header = 'category,grade,difficulty,question,image_url,option_a,option_b,option_c,option_d,correct_answer,explanation'
+    const header = 'category,grade,difficulty,question_type,question,image_url,option_a,option_b,option_c,option_d,correct_answer,explanation'
     const exportData = selectedIds.size > 0
       ? questions.filter((q) => selectedIds.has(q.id))
       : questions
 
     const rows = exportData.map((q) =>
       [
-        `"${q.categories?.name ?? ''}"`,
+        `"${(q.categories?.name ?? '').replace(/"/g, '""')}"`,
         q.grade,
         q.difficulty,
+        q.question_type ?? 'single',
         `"${q.question.replace(/"/g, '""')}"`,
         q.image_url ?? '',
-        `"${q.option_a}"`,
-        `"${q.option_b}"`,
-        `"${q.option_c}"`,
-        `"${q.option_d}"`,
-        q.correct_answer,
+        `"${q.option_a.replace(/"/g, '""')}"`,
+        `"${q.option_b.replace(/"/g, '""')}"`,
+        `"${q.option_c.replace(/"/g, '""')}"`,
+        `"${q.option_d.replace(/"/g, '""')}"`,
+        `"${q.correct_answer}"`,
         `"${q.explanation.replace(/"/g, '""')}"`,
       ].join(',')
     )
@@ -350,6 +354,16 @@ export default function QuestionsPage() {
           placeholder="Semua Kesulitan"
           className="w-full sm:w-40"
         />
+        <Select
+          value={filterType}
+          onChange={(e) => setFilterType(e.target.value)}
+          options={[
+            { value: 'single', label: 'PG Tunggal' },
+            { value: 'multiple', label: 'PG Kompleks' },
+          ]}
+          placeholder="Semua Tipe"
+          className="w-full sm:w-36"
+        />
       </div>
 
       <Table>
@@ -367,6 +381,7 @@ export default function QuestionsPage() {
             </TableHeader>
             <TableHeader className="w-8">#</TableHeader>
             <TableHeader>Pertanyaan</TableHeader>
+            <TableHeader>Tipe</TableHeader>
             <TableHeader>Kategori</TableHeader>
             <TableHeader>Kelas</TableHeader>
             <TableHeader>Kesulitan</TableHeader>
@@ -377,9 +392,9 @@ export default function QuestionsPage() {
         </TableHead>
         <TableBody>
           {loading ? (
-            <TableSkeleton rows={6} cols={9} />
+            <TableSkeleton rows={6} cols={10} />
           ) : questions.length === 0 ? (
-            <TableEmpty colSpan={9} message="Tidak ada soal" />
+            <TableEmpty colSpan={10} message="Tidak ada soal" />
           ) : (
             questions.map((q, i) => {
               const isSelected = selectedIds.has(q.id)
@@ -408,6 +423,9 @@ export default function QuestionsPage() {
                     )}
                   </TableCell>
                   <TableCell>
+                    <QuestionTypeBadge type={q.question_type} />
+                  </TableCell>
+                  <TableCell>
                     <span className="text-xs text-gray-600 dark:text-gray-400">{q.categories?.name}</span>
                   </TableCell>
                   <TableCell className="text-gray-600 dark:text-gray-400">{q.grade}</TableCell>
@@ -415,8 +433,8 @@ export default function QuestionsPage() {
                     <DifficultyBadge difficulty={q.difficulty} />
                   </TableCell>
                   <TableCell>
-                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-green-100 dark:bg-green-950/80 text-green-700 dark:text-green-400 text-xs font-bold border border-green-200/50 dark:border-green-800/50">
-                      {q.correct_answer}
+                    <span className="inline-flex items-center justify-center min-w-[1.75rem] h-7 px-2 rounded-full bg-green-100 dark:bg-green-950/80 text-green-700 dark:text-green-400 text-xs font-bold border border-green-200/50 dark:border-green-800/50 whitespace-nowrap">
+                      {formatAnswerLabel(q.correct_answer)}
                     </span>
                   </TableCell>
                   <TableCell className="text-xs text-gray-400 dark:text-gray-500">{formatDate(q.created_at)}</TableCell>

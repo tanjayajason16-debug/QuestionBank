@@ -50,7 +50,7 @@ export async function GET(
   const questionIds: string[] = attempt.question_order ?? []
   const { data: questions } = await db
     .from('questions')
-    .select('id, question, image_url, option_a, option_b, option_c, option_d, difficulty, grade')
+    .select('id, question, question_type, image_url, option_a, option_b, option_c, option_d, difficulty, grade')
     .in('id', questionIds)
 
   if (!questions) {
@@ -81,6 +81,7 @@ export async function GET(
       index,
       id: q.id,
       question: q.question,
+      question_type: (q.question_type ?? 'single') as 'single' | 'multiple',
       image_url: q.image_url,
       options,
       selected_answer: ans?.selected_answer ?? null,
