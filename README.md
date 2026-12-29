@@ -261,9 +261,3 @@ Untuk menambah bahasa baru, tambahkan entri di `src/lib/i18n/translations.ts` da
 | `explanation` | ✓ | Penjelasan jawaban benar |
 
 Template CSV tersedia di halaman Bank Soal → Impor CSV → Unduh Template.
-
----
-
-## Lisensi
-
-MIT
