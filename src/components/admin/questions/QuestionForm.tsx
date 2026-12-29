@@ -388,12 +388,11 @@ export function QuestionForm({ categories, initial, onSave, onCancel, saving }: 
               )
             })}
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Penilaian parsial aktif: poin = max(0, (benar dipilih − salah dipilih) / jumlah kunci benar).
-            {selectedCorrectKeys.length > 0 && (
-              <> Terpilih: <strong className="text-gray-700 dark:text-gray-200">{selectedCorrectKeys.join(', ')}</strong>.</>
-            )}
-          </p>
+          {selectedCorrectKeys.length > 0 && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Terpilih: <strong className="text-gray-700 dark:text-gray-200">{selectedCorrectKeys.join(', ')}</strong>.
+            </p>
+          )}
           {errors.correct_answer && (
             <p className="text-xs text-red-500">{errors.correct_answer}</p>
           )}
