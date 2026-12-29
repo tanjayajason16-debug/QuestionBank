@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/LoadingSpinner'
+import { toast } from '@/components/ui/Toast'
 import { cn, formatTimer } from '@/lib/utils'
 import { parseAnswerKeys, toggleAnswerOption, type AnswerOptionKey } from '@/lib/answers'
 
@@ -170,16 +171,45 @@ export default function ExamPage() {
   async function handleSubmit() {
     setSubmitting(true)
     setShowSubmit(false)
-    const res = await fetch(`/api/tryout/attempt/${attemptId}/submit`, { method: 'POST' })
-    if (res.ok) {
-      router.replace(`/tryout/exam/${attemptId}/result`)
-    } else {
-      const d = await res.json()
-      if (d.error === 'ALREADY_SUBMITTED') {
-        router.replace(`/tryout/exam/${attemptId}/result`)
+    try {
+      // Flush pending debounced autosaves before grading
+      const pending = Array.from(saveQueueRef.current.entries())
+      if (pending.length > 0) {
+        pending.forEach(([, t]) => clearTimeout(t))
+        saveQueueRef.current.clear()
+        await Promise.all(
+          pending.map(([qid]) => {
+            const qItem = questions.find((item) => item.id === qid)
+            if (!qItem) return Promise.resolve()
+            return fetch(`/api/tryout/attempt/${attemptId}/answer`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                question_id: qid,
+                selected_answer: qItem.selected_answer,
+                is_flagged: qItem.is_flagged,
+              }),
+            })
+          })
+        )
       }
+
+      const res = await fetch(`/api/tryout/attempt/${attemptId}/submit`, { method: 'POST' })
+      if (res.ok) {
+        router.replace(`/tryout/exam/${attemptId}/result`)
+      } else {
+        const d = await res.json().catch(() => ({}))
+        if (d.error === 'ALREADY_SUBMITTED') {
+          router.replace(`/tryout/exam/${attemptId}/result`)
+        } else {
+          toast.error(d.error ?? 'Gagal mengumpulkan jawaban. Silakan coba lagi.')
+        }
+      }
+    } catch {
+      toast.error('Koneksi bermasalah. Gagal mengumpulkan jawaban.')
+    } finally {
+      setSubmitting(false)
     }
-    setSubmitting(false)
   }
 
   async function handleAutoSubmit() {
@@ -267,7 +297,7 @@ export default function ExamPage() {
               disabled={submitting}
               loading={submitting}
             >
-              Submit
+              Kumpulkan
             </Button>
           </div>
         </div>
@@ -458,16 +488,6 @@ export default function ExamPage() {
                 </button>
               ))}
             </div>
-
-            {/* Submit button in sidebar */}
-            <Button
-              className="w-full mt-4"
-              size="sm"
-              onClick={() => setShowSubmit(true)}
-              disabled={submitting}
-            >
-              Kumpulkan
-            </Button>
           </div>
         </aside>
       </main>
