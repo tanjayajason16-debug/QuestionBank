@@ -1,9 +1,16 @@
+import {
+  hasOnlyValidAnswerTokens,
+  normalizeAnswer,
+  parseAnswerKeys,
+  type QuestionType,
+} from '@/lib/answers'
 import type { Category } from '@/types/database'
 
 export interface CsvRow {
   category: string
   grade: string
   difficulty: string
+  question_type: QuestionType
   question: string
   image_url: string
   option_a: string
@@ -35,9 +42,9 @@ export const REQUIRED_HEADERS = [
   'explanation',
 ]
 
-export const OPTIONAL_HEADERS = ['image_url']
+export const OPTIONAL_HEADERS = ['image_url', 'question_type']
 
-export const ALL_HEADERS = [...REQUIRED_HEADERS, 'image_url']
+export const ALL_HEADERS = [...REQUIRED_HEADERS, ...OPTIONAL_HEADERS]
 
 export function validateHeaders(headers: string[]): string[] {
   const normalised = headers.map((h) => h.trim().toLowerCase())
@@ -54,17 +61,36 @@ export function validateRows(
     const rowNumber = index + 2 // 1-indexed, skip header row
     const errors: string[] = []
 
+    const rawAnswer = (row['correct_answer'] ?? '').trim().toUpperCase()
+    const rawType = (row['question_type'] ?? '').trim().toLowerCase()
+    const parsedKeys = parseAnswerKeys(rawAnswer)
+
+    let questionType: QuestionType = 'single'
+    if (rawType === 'multiple' || rawType === 'kompleks' || rawType === 'pgk') {
+      questionType = 'multiple'
+    } else if (rawType === 'single' || rawType === 'tunggal') {
+      questionType = 'single'
+    } else if (!rawType && parsedKeys.length > 1) {
+      // Auto-detect PG Kompleks if column omitted and multiple keys provided
+      questionType = 'multiple'
+    } else if (rawType) {
+      errors.push(`question_type tidak valid: "${rawType}". Harus single atau multiple`)
+    }
+
+    const normalizedAnswer = normalizeAnswer(parsedKeys) ?? rawAnswer
+
     const data: CsvRow = {
       category: (row['category'] ?? '').trim(),
       grade: (row['grade'] ?? '').trim(),
       difficulty: (row['difficulty'] ?? '').trim().toLowerCase(),
+      question_type: questionType,
       question: (row['question'] ?? '').trim(),
       image_url: (row['image_url'] ?? '').trim(),
       option_a: (row['option_a'] ?? '').trim(),
       option_b: (row['option_b'] ?? '').trim(),
       option_c: (row['option_c'] ?? '').trim(),
       option_d: (row['option_d'] ?? '').trim(),
-      correct_answer: (row['correct_answer'] ?? '').trim().toUpperCase(),
+      correct_answer: normalizedAnswer,
       explanation: (row['explanation'] ?? '').trim(),
     }
 
@@ -77,7 +103,7 @@ export function validateRows(
     if (!data.option_b) errors.push('option_b wajib diisi')
     if (!data.option_c) errors.push('option_c wajib diisi')
     if (!data.option_d) errors.push('option_d wajib diisi')
-    if (!data.correct_answer) errors.push('correct_answer wajib diisi')
+    if (!rawAnswer) errors.push('correct_answer wajib diisi')
     if (!data.explanation) errors.push('explanation wajib diisi')
 
     // Validate difficulty
@@ -86,8 +112,14 @@ export function validateRows(
     }
 
     // Validate correct_answer
-    if (data.correct_answer && !['A', 'B', 'C', 'D'].includes(data.correct_answer)) {
-      errors.push(`correct_answer tidak valid: "${data.correct_answer}". Harus A, B, C, atau D`)
+    if (rawAnswer) {
+      if (!hasOnlyValidAnswerTokens(rawAnswer) || parsedKeys.length === 0) {
+        errors.push(`correct_answer tidak valid: "${rawAnswer}". Gunakan A, B, C, atau D (pisahkan dengan koma untuk PG Kompleks, mis. "A,C")`)
+      } else if (questionType === 'single' && parsedKeys.length !== 1) {
+        errors.push(`correct_answer untuk soal single harus 1 opsi (ditemukan: "${rawAnswer}"). Ubah question_type ke multiple jika PG Kompleks`)
+      } else if (questionType === 'multiple' && parsedKeys.length < 2) {
+        errors.push(`correct_answer untuk soal multiple minimal 2 opsi (ditemukan: "${rawAnswer}")`)
+      }
     }
 
     // Validate grade
@@ -123,13 +155,14 @@ export function buildInsertPayload(row: ValidatedRow) {
     category_id: row.categoryId,
     grade: parseInt(row.data.grade),
     difficulty: row.data.difficulty as 'easy' | 'medium' | 'hard',
+    question_type: row.data.question_type,
     question: row.data.question,
     image_url: row.data.image_url || null,
     option_a: row.data.option_a,
     option_b: row.data.option_b,
     option_c: row.data.option_c,
     option_d: row.data.option_d,
-    correct_answer: row.data.correct_answer as 'A' | 'B' | 'C' | 'D',
+    correct_answer: row.data.correct_answer,
     explanation: row.data.explanation,
   }
 }

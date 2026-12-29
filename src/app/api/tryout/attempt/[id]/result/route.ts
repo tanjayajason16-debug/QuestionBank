@@ -38,11 +38,21 @@ export async function GET(
       )
     : 0
 
+  // Count partially correct answers (0 < points_earned < 1)
+  const { count: partialCount } = await db
+    .from('answers')
+    .select('*', { count: 'exact', head: true })
+    .eq('attempt_id', attemptId)
+    .not('selected_answer', 'is', null)
+    .gt('points_earned', 0)
+    .lt('points_earned', 1)
+
   const baseResult = {
     attempt_id: attempt.id,
     exam_title: exam?.title,
     score: attempt.score,
     correct_count: attempt.correct_count,
+    partial_count: partialCount ?? 0,
     wrong_count: attempt.wrong_count,
     unanswered_count: attempt.unanswered_count,
     total_questions: attempt.total_questions,
@@ -63,9 +73,9 @@ export async function GET(
   const { data: answers } = await db
     .from('answers')
     .select(`
-      question_id, selected_answer, is_correct,
+      question_id, selected_answer, is_correct, points_earned,
       questions(
-        id, question, image_url,
+        id, question, question_type, image_url,
         option_a, option_b, option_c, option_d,
         correct_answer, explanation
       )
@@ -85,6 +95,7 @@ export async function GET(
         index: index + 1,
         question_id: a.question_id,
         question: q?.question,
+        question_type: (q?.question_type ?? 'single') as 'single' | 'multiple',
         image_url: q?.image_url ?? null,
         options: [
           { key: 'A', text: q?.option_a },
@@ -95,6 +106,7 @@ export async function GET(
         selected_answer: a.selected_answer,
         correct_answer: q?.correct_answer,
         is_correct: a.is_correct,
+        points_earned: Number(a.points_earned ?? (a.is_correct ? 1 : 0)),
         explanation: q?.explanation,
       }
     })

@@ -5,19 +5,21 @@ import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/LoadingSpinner'
-import { formatDuration } from '@/lib/utils'
-import { cn } from '@/lib/utils'
+import { formatDuration, cn } from '@/lib/utils'
+import { formatAnswerLabel, formatScorePercent, parseAnswerKeys, type AnswerOptionKey } from '@/lib/answers'
 import { toast } from '@/components/ui/Toast'
 
 interface AnswerReview {
   index: number
   question_id: string
   question: string
+  question_type?: 'single' | 'multiple'
   image_url: string | null
   options: { key: string; text: string }[]
   selected_answer: string | null
   correct_answer: string
   is_correct: boolean | null
+  points_earned?: number
   explanation: string
 }
 
@@ -26,6 +28,7 @@ interface ResultData {
   exam_title: string
   score: number
   correct_count: number
+  partial_count?: number
   wrong_count: number
   unanswered_count: number
   total_questions: number
@@ -219,12 +222,24 @@ function PrintDocument({
 
           {result.answers!.map((a) => {
             const isUnanswered = a.selected_answer === null
-            const isCorrect = a.is_correct === true
-            const borderColor = isUnanswered ? '#e5e7eb' : isCorrect ? '#86efac' : '#fca5a5'
-            const bgColor = isUnanswered ? '#f9fafb' : isCorrect ? '#f0fdf4' : '#fff1f2'
-            const statusLabel = isUnanswered ? 'Tidak Dijawab' : isCorrect ? 'Benar ✓' : 'Salah ✗'
-            const statusColor = isUnanswered ? '#6b7280' : isCorrect ? '#15803d' : '#b91c1c'
-            const statusBg = isUnanswered ? '#f3f4f6' : isCorrect ? '#dcfce7' : '#fee2e2'
+            const pointsEarned = a.points_earned ?? (a.is_correct ? 1 : 0)
+            const isCorrect = !isUnanswered && (a.is_correct === true || pointsEarned >= 1)
+            const isPartial = !isUnanswered && !isCorrect && pointsEarned > 0
+            const selectedKeys = parseAnswerKeys(a.selected_answer)
+            const correctKeys = parseAnswerKeys(a.correct_answer)
+            const isMultiple = a.question_type === 'multiple'
+
+            const borderColor = isUnanswered ? '#e5e7eb' : isCorrect ? '#86efac' : isPartial ? '#fcd34d' : '#fca5a5'
+            const bgColor = isUnanswered ? '#f9fafb' : isCorrect ? '#f0fdf4' : isPartial ? '#fffbeb' : '#fff1f2'
+            const statusLabel = isUnanswered
+              ? 'Tidak Dijawab'
+              : isCorrect
+              ? 'Benar ✓'
+              : isPartial
+              ? `Sebagian (${formatScorePercent(pointsEarned)})`
+              : 'Salah ✗'
+            const statusColor = isUnanswered ? '#6b7280' : isCorrect ? '#15803d' : isPartial ? '#b45309' : '#b91c1c'
+            const statusBg = isUnanswered ? '#f3f4f6' : isCorrect ? '#dcfce7' : isPartial ? '#fef3c7' : '#fee2e2'
 
             return (
               <div key={a.question_id} style={{
@@ -237,9 +252,20 @@ function PrintDocument({
               }}>
                 {/* Question header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>
-                    Soal {a.index}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#6b7280' }}>
+                      Soal {a.index}
+                    </span>
+                    {isMultiple && (
+                      <span style={{
+                        fontSize: '10px', fontWeight: 700,
+                        padding: '1px 8px', borderRadius: '999px',
+                        background: '#f3e8ff', color: '#7e22ce',
+                      }}>
+                        PG Kompleks
+                      </span>
+                    )}
+                  </div>
                   <span style={{
                     fontSize: '11px', fontWeight: 700,
                     padding: '2px 10px', borderRadius: '999px',
@@ -257,8 +283,9 @@ function PrintDocument({
                 {/* Options */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginBottom: '10px' }}>
                   {a.options.map((opt) => {
-                    const isSel = a.selected_answer === opt.key
-                    const isCorr = a.correct_answer === opt.key
+                    const optKey = opt.key as AnswerOptionKey
+                    const isSel = selectedKeys.includes(optKey)
+                    const isCorr = correctKeys.includes(optKey)
                     const optBg = isCorr ? '#dcfce7' : isSel && !isCorr ? '#fee2e2' : '#fff'
                     const optBorder = isCorr ? '#4ade80' : isSel && !isCorr ? '#f87171' : '#e5e7eb'
                     const optColor = isCorr ? '#15803d' : isSel && !isCorr ? '#b91c1c' : '#374151'
@@ -271,7 +298,7 @@ function PrintDocument({
                         borderRadius: '7px', padding: '7px 10px',
                       }}>
                         <span style={{
-                          width: '20px', height: '20px', borderRadius: '50%',
+                          width: '20px', height: '20px', borderRadius: isMultiple ? '4px' : '50%',
                           background: circBg, color: circColor,
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           fontSize: '10px', fontWeight: 700, flexShrink: 0,
@@ -292,16 +319,20 @@ function PrintDocument({
                   })}
                 </div>
 
-                {/* Your answer vs correct (only when wrong) */}
+                {/* Your answer vs correct (only when not fully correct) */}
                 {!isUnanswered && !isCorrect && (
                   <div style={{ display: 'flex', gap: '20px', fontSize: '11px', marginBottom: '8px' }}>
                     <div>
                       <div style={{ color: '#9ca3af' }}>Jawaban kamu</div>
-                      <div style={{ fontWeight: 700, color: '#dc2626' }}>{a.selected_answer}</div>
+                      <div style={{ fontWeight: 700, color: isPartial ? '#b45309' : '#dc2626' }}>
+                        {formatAnswerLabel(a.selected_answer)}
+                      </div>
                     </div>
                     <div>
                       <div style={{ color: '#9ca3af' }}>Jawaban benar</div>
-                      <div style={{ fontWeight: 700, color: '#16a34a' }}>{a.correct_answer}</div>
+                      <div style={{ fontWeight: 700, color: '#16a34a' }}>
+                        {formatAnswerLabel(a.correct_answer)}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -492,6 +523,12 @@ function ResultCard({ result }: { result: ResultData }) {
           ))}
         </div>
 
+        {(result.partial_count ?? 0) > 0 && (
+          <p className="text-center text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 mb-4">
+            Termasuk {result.partial_count} soal dengan skor parsial (PG Kompleks) yang dihitung proporsional ke nilai akhir.
+          </p>
+        )}
+
         <div className="flex items-center justify-between text-xs text-gray-400 mb-5 px-1">
           <span>{result.total_questions} soal</span>
           <span>Waktu: {formatDuration(result.time_used_seconds)}</span>
@@ -625,18 +662,32 @@ function AnswerCard({
   onImageError: () => void
 }) {
   const isUnanswered = a.selected_answer === null
-  const isCorrect = a.is_correct === true
+  const pointsEarned = a.points_earned ?? (a.is_correct ? 1 : 0)
+  const isCorrect = !isUnanswered && (a.is_correct === true || pointsEarned >= 1)
+  const isPartial = !isUnanswered && !isCorrect && pointsEarned > 0
+  const selectedKeys = parseAnswerKeys(a.selected_answer)
+  const correctKeys = parseAnswerKeys(a.correct_answer)
+  const isMultiple = a.question_type === 'multiple'
 
   const statusConfig = isUnanswered
     ? { label: 'Tidak Dijawab', color: 'border-gray-200 bg-gray-50', badge: 'bg-gray-100 text-gray-600' }
     : isCorrect
     ? { label: 'Benar', color: 'border-green-200 bg-green-50', badge: 'bg-green-100 text-green-700' }
+    : isPartial
+    ? { label: `Sebagian (${formatScorePercent(pointsEarned)})`, color: 'border-amber-200 bg-amber-50/70', badge: 'bg-amber-100 text-amber-700' }
     : { label: 'Salah', color: 'border-red-200 bg-red-50', badge: 'bg-red-100 text-red-600' }
 
   return (
     <div className={cn('rounded-xl border p-4 sm:p-5', statusConfig.color)}>
       <div className="flex items-start justify-between gap-3 mb-3">
-        <span className="text-xs font-bold text-gray-500">Soal {a.index}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-gray-500">Soal {a.index}</span>
+          {isMultiple && (
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+              PG Kompleks
+            </span>
+          )}
+        </div>
         <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', statusConfig.badge)}>
           {statusConfig.label}
         </span>
@@ -652,8 +703,9 @@ function AnswerCard({
 
       <div className="space-y-2 mb-3">
         {a.options.map((opt) => {
-          const isSelected = a.selected_answer === opt.key
-          const isCorrectOpt = a.correct_answer === opt.key
+          const optKey = opt.key as AnswerOptionKey
+          const isSelected = selectedKeys.includes(optKey)
+          const isCorrectOpt = correctKeys.includes(optKey)
           return (
             <div key={opt.key} className={cn(
               'flex items-start gap-2.5 p-2.5 rounded-lg border text-sm',
@@ -662,7 +714,8 @@ function AnswerCard({
               : 'border-gray-200 bg-white'
             )}>
               <span className={cn(
-                'flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold',
+                'flex-shrink-0 w-6 h-6 flex items-center justify-center text-xs font-bold',
+                isMultiple ? 'rounded-md' : 'rounded-full',
                 isCorrectOpt ? 'bg-green-500 text-white'
                 : isSelected && !isCorrectOpt ? 'bg-red-400 text-white'
                 : 'bg-gray-100 text-gray-500'
@@ -695,11 +748,13 @@ function AnswerCard({
         <div className="flex gap-4 text-xs mb-3">
           <div>
             <p className="text-gray-400">Jawaban kamu</p>
-            <p className="font-bold text-red-600">{a.selected_answer}</p>
+            <p className={cn('font-bold', isPartial ? 'text-amber-700' : 'text-red-600')}>
+              {formatAnswerLabel(a.selected_answer)}
+            </p>
           </div>
           <div>
             <p className="text-gray-400">Jawaban benar</p>
-            <p className="font-bold text-green-600">{a.correct_answer}</p>
+            <p className="font-bold text-green-600">{formatAnswerLabel(a.correct_answer)}</p>
           </div>
         </div>
       )}

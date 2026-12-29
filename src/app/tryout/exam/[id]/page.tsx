@@ -6,16 +6,17 @@ import Image from 'next/image'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/LoadingSpinner'
-import { formatTimer } from '@/lib/utils'
-import { cn } from '@/lib/utils'
+import { cn, formatTimer } from '@/lib/utils'
+import { parseAnswerKeys, toggleAnswerOption, type AnswerOptionKey } from '@/lib/answers'
 
 interface ExamQuestion {
   index: number
   id: string
   question: string
+  question_type: 'single' | 'multiple'
   image_url: string | null
-  options: { key: 'A' | 'B' | 'C' | 'D'; text: string }[]
-  selected_answer: 'A' | 'B' | 'C' | 'D' | null
+  options: { key: AnswerOptionKey; text: string }[]
+  selected_answer: string | null
   is_flagged: boolean
 }
 
@@ -99,7 +100,7 @@ export default function ExamPage() {
 
   // ── Autosave ──────────────────────────────────────────────
   const saveAnswer = useCallback(
-    async (questionId: string, selectedAnswer: 'A' | 'B' | 'C' | 'D' | null, isFlagged: boolean) => {
+    async (questionId: string, selectedAnswer: string | null, isFlagged: boolean) => {
       setSaveStatus('saving')
       try {
         const res = await fetch(`/api/tryout/attempt/${attemptId}/answer`, {
@@ -127,7 +128,7 @@ export default function ExamPage() {
     [attemptId, router] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  function scheduleAutoSave(questionId: string, answer: 'A' | 'B' | 'C' | 'D' | null, flagged: boolean) {
+  function scheduleAutoSave(questionId: string, answer: string | null, flagged: boolean) {
     // Debounce: cancel previous save for this question
     const existing = saveQueueRef.current.get(questionId)
     if (existing) clearTimeout(existing)
@@ -139,11 +140,16 @@ export default function ExamPage() {
   }
 
   // ── Select answer ─────────────────────────────────────────
-  function selectAnswer(optionKey: 'A' | 'B' | 'C' | 'D') {
+  function selectAnswer(optionKey: AnswerOptionKey) {
     setQuestions((prev) => {
       const next = [...prev]
-      next[current] = { ...next[current], selected_answer: optionKey }
-      scheduleAutoSave(next[current].id, optionKey, next[current].is_flagged)
+      const currentQ = next[current]
+      const nextAnswer =
+        currentQ.question_type === 'multiple'
+          ? toggleAnswerOption(currentQ.selected_answer, optionKey)
+          : optionKey
+      next[current] = { ...currentQ, selected_answer: nextAnswer }
+      scheduleAutoSave(currentQ.id, nextAnswer, currentQ.is_flagged)
       return next
     })
   }
@@ -274,11 +280,16 @@ export default function ExamPage() {
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 sm:p-6">
             {/* Question header */}
             <div className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="flex-shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary-100 text-primary-700 text-sm font-bold">
                   {current + 1}
                 </span>
                 <span className="text-xs text-gray-400">dari {questions.length}</span>
+                {q.question_type === 'multiple' && (
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200">
+                    PG Kompleks
+                  </span>
+                )}
               </div>
               <button
                 onClick={toggleFlag}
@@ -295,6 +306,17 @@ export default function ExamPage() {
                 {q.is_flagged ? 'Ditandai' : 'Tandai'}
               </button>
             </div>
+
+            {q.question_type === 'multiple' && (
+              <div className="mb-4 px-3 py-2 rounded-lg bg-purple-50 border border-purple-200 text-xs text-purple-700 flex items-center justify-between gap-2 flex-wrap">
+                <span>Pilih semua jawaban yang benar (bisa lebih dari satu).</span>
+                {parseAnswerKeys(q.selected_answer).length > 0 && (
+                  <span className="font-semibold">
+                    Terpilih: {parseAnswerKeys(q.selected_answer).join(', ')}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Question text */}
             <p className="text-gray-900 text-base leading-relaxed mb-5">{q.question}</p>
@@ -316,27 +338,50 @@ export default function ExamPage() {
             {/* Options */}
             <div className="space-y-3">
               {q.options.map((opt) => {
-                const selected = q.selected_answer === opt.key
+                const isMultiple = q.question_type === 'multiple'
+                const selectedKeys = parseAnswerKeys(q.selected_answer)
+                const selected = selectedKeys.includes(opt.key)
                 return (
                   <button
                     key={opt.key}
+                    type="button"
                     onClick={() => selectAnswer(opt.key)}
+                    aria-pressed={selected}
                     className={cn(
                       'w-full flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all',
                       selected
-                        ? 'border-primary-500 bg-primary-50'
+                        ? isMultiple
+                          ? 'border-purple-500 bg-purple-50'
+                          : 'border-primary-500 bg-primary-50'
                         : 'border-gray-200 bg-white hover:border-primary-300 hover:bg-gray-50'
                     )}
                   >
                     <span className={cn(
-                      'flex-shrink-0 w-7 h-7 rounded-full border-2 flex items-center justify-center text-sm font-bold transition-colors',
+                      'flex-shrink-0 w-7 h-7 border-2 flex items-center justify-center text-sm font-bold transition-colors',
+                      isMultiple ? 'rounded-md' : 'rounded-full',
                       selected
-                        ? 'border-primary-600 bg-primary-600 text-white'
+                        ? isMultiple
+                          ? 'border-purple-600 bg-purple-600 text-white'
+                          : 'border-primary-600 bg-primary-600 text-white'
                         : 'border-gray-300 text-gray-500'
                     )}>
-                      {opt.key}
+                      {isMultiple && selected ? (
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : (
+                        opt.key
+                      )}
                     </span>
-                    <span className={cn('text-sm leading-relaxed', selected ? 'text-primary-800 font-medium' : 'text-gray-700')}>
+                    <span className={cn(
+                      'text-sm leading-relaxed flex-1',
+                      selected
+                        ? isMultiple
+                          ? 'text-purple-900 font-medium'
+                          : 'text-primary-800 font-medium'
+                        : 'text-gray-700'
+                    )}>
+                      {isMultiple && <span className="font-bold mr-1.5">{opt.key}.</span>}
                       {opt.text}
                     </span>
                   </button>

@@ -54,6 +54,7 @@ export async function POST(
   const gradeResult = result as {
     score: number
     correct_count: number
+    partial_count?: number
     wrong_count: number
     unanswered_count: number
     passed: boolean
@@ -63,6 +64,7 @@ export async function POST(
     attempt_id: attemptId,
     score: gradeResult.score,
     correct_count: gradeResult.correct_count,
+    partial_count: gradeResult.partial_count ?? 0,
     wrong_count: gradeResult.wrong_count,
     unanswered_count: gradeResult.unanswered_count,
     passed: gradeResult.passed,

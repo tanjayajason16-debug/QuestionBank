@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/Button'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Select } from '@/components/ui/Input'
-import { DifficultyBadge } from '@/components/ui/Badge'
+import { DifficultyBadge, QuestionTypeBadge } from '@/components/ui/Badge'
 import { Pagination } from '@/components/ui/Pagination'
 import { toast } from '@/components/ui/Toast'
 import { cn } from '@/lib/utils'
@@ -266,6 +266,7 @@ export function QuestionSelector({ examId, categoryId, targetCount, mode, onDone
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-gray-800 dark:text-gray-200 line-clamp-2">{q.question}</p>
                     <div className="flex items-center gap-2 mt-1">
+                      <QuestionTypeBadge type={q.question_type} />
                       <DifficultyBadge difficulty={q.difficulty} />
                       <span className="text-xs text-gray-400 dark:text-gray-500">Kelas {q.grade}</span>
                     </div>

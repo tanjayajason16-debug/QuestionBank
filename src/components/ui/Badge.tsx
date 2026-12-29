@@ -47,6 +47,13 @@ export function DifficultyBadge({ difficulty }: { difficulty: string }) {
   return <Badge variant={config.variant}>{config.label}</Badge>
 }
 
+export function QuestionTypeBadge({ type }: { type?: string | null }) {
+  if (type === 'multiple') {
+    return <Badge variant="purple">PG Kompleks</Badge>
+  }
+  return <Badge variant="info">PG Tunggal</Badge>
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; variant: BadgeProps['variant'] }> = {
     active: { label: 'Aktif', variant: 'success' },

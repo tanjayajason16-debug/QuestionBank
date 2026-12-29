@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { hasOnlyValidAnswerTokens, normalizeAnswer, parseAnswerKeys } from '@/lib/answers'
 
 // POST /api/tryout/attempt/[id]/answer
 // Autosave a single answer. Server validates attempt is still active.
@@ -13,7 +14,7 @@ export async function POST(
   const body = await req.json()
   const { question_id, selected_answer, is_flagged } = body as {
     question_id: string
-    selected_answer: 'A' | 'B' | 'C' | 'D' | null
+    selected_answer?: string | null
     is_flagged?: boolean
   }
 
@@ -42,16 +43,46 @@ export async function POST(
     return NextResponse.json({ error: 'ATTEMPT_EXPIRED' }, { status: 410 })
   }
 
-  // Validate selected_answer value
-  if (selected_answer !== null && !['A', 'B', 'C', 'D'].includes(selected_answer)) {
-    return NextResponse.json({ error: 'Invalid selected_answer' }, { status: 400 })
+  const updatePayload: Record<string, unknown> = {}
+
+  if (selected_answer !== undefined) {
+    if (selected_answer === null || selected_answer === '') {
+      updatePayload.selected_answer = null
+      updatePayload.answered_at = null
+    } else {
+      if (typeof selected_answer !== 'string' || !hasOnlyValidAnswerTokens(selected_answer)) {
+        return NextResponse.json({ error: 'Invalid selected_answer' }, { status: 400 })
+      }
+
+      const { data: question } = await db
+        .from('questions')
+        .select('question_type')
+        .eq('id', question_id)
+        .single()
+
+      if (!question) {
+        return NextResponse.json({ error: 'Question not found' }, { status: 404 })
+      }
+
+      const keys = parseAnswerKeys(selected_answer)
+      if ((question.question_type ?? 'single') === 'single' && keys.length !== 1) {
+        return NextResponse.json(
+          { error: 'Single-choice question accepts only one option' },
+          { status: 400 }
+        )
+      }
+
+      const normalized = normalizeAnswer(keys)
+      updatePayload.selected_answer = normalized
+      updatePayload.answered_at = normalized ? new Date().toISOString() : null
+    }
   }
 
-  const updatePayload: Record<string, unknown> = {
-    answered_at: selected_answer ? new Date().toISOString() : null,
-  }
-  if (selected_answer !== undefined) updatePayload.selected_answer = selected_answer
   if (is_flagged !== undefined) updatePayload.is_flagged = is_flagged
+
+  if (Object.keys(updatePayload).length === 0) {
+    return NextResponse.json({ ok: true })
+  }
 
   const { error } = await db
     .from('answers')
