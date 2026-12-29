@@ -297,7 +297,7 @@ export default function ExamPage() {
               disabled={submitting}
               loading={submitting}
             >
-              Submit
+              Kumpulkan
             </Button>
           </div>
         </div>
@@ -488,16 +488,6 @@ export default function ExamPage() {
                 </button>
               ))}
             </div>
-
-            {/* Submit button in sidebar */}
-            <Button
-              className="w-full mt-4"
-              size="sm"
-              onClick={() => setShowSubmit(true)}
-              disabled={submitting}
-            >
-              Kumpulkan
-            </Button>
           </div>
         </aside>
       </main>
