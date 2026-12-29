@@ -140,19 +140,28 @@ BEGIN
               0::NUMERIC,
               ROUND(
                 (
-                  COUNT(*) FILTER (WHERE s.opt = ANY(k.keys))
-                  - COUNT(*) FILTER (WHERE NOT (s.opt = ANY(k.keys)))
+                  (SELECT COUNT(DISTINCT sel.opt)
+                   FROM unnest(string_to_array(a.selected_answer, ',')) AS sel(opt)
+                   WHERE sel.opt IN (
+                     SELECT k.opt
+                     FROM unnest(string_to_array(q.correct_answer, ',')) AS k(opt)
+                   ))
+                  -
+                  (SELECT COUNT(DISTINCT sel.opt)
+                   FROM unnest(string_to_array(a.selected_answer, ',')) AS sel(opt)
+                   WHERE sel.opt NOT IN (
+                     SELECT k.opt
+                     FROM unnest(string_to_array(q.correct_answer, ',')) AS k(opt)
+                   ))
                 )::NUMERIC
-                / NULLIF(array_length(k.keys, 1), 0),
+                / NULLIF(
+                    (SELECT COUNT(DISTINCT k.opt)
+                     FROM unnest(string_to_array(q.correct_answer, ',')) AS k(opt)),
+                    0
+                  ),
                 4
               )
             )
-            FROM (
-              SELECT ARRAY(SELECT DISTINCT unnest(string_to_array(q.correct_answer, ','))) AS keys
-            ) k
-            CROSS JOIN LATERAL (
-              SELECT DISTINCT unnest(string_to_array(a.selected_answer, ',')) AS opt
-            ) s
           )::NUMERIC(5,4)
       END AS pts
     FROM answers a
