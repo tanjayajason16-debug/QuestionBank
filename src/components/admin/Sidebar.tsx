@@ -14,7 +14,6 @@ import {
   PieChart,
   Settings2,
   LogOut,
-  FileText,
   Menu,
   X,
 } from 'lucide-react'
@@ -93,8 +92,8 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-5 py-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
         <Link href="/admin" className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center flex-shrink-0">
-            <FileText className="w-5 h-5 text-white" />
+          <div className="px-2.5 h-8 bg-primary-600 rounded-lg flex items-center justify-center flex-shrink-0">
+            <span className="text-white font-extrabold text-[10px] tracking-wider leading-none select-none">LOGO</span>
           </div>
           <div>
             <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">Platform Tryout</p>
@@ -155,8 +154,8 @@ export function Sidebar() {
       {/* Mobile top bar */}
       <div className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between px-4 h-14">
         <Link href="/admin" className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-primary-600 rounded-lg flex items-center justify-center">
-            <FileText className="w-4 h-4 text-white" />
+          <div className="px-2 h-7 bg-primary-600 rounded-lg flex items-center justify-center">
+            <span className="text-white font-extrabold text-[10px] tracking-wider leading-none select-none">LOGO</span>
           </div>
           <span className="text-sm font-bold text-gray-900 dark:text-white">Platform Tryout</span>
         </Link>

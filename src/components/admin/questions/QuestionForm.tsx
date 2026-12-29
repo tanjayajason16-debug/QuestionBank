@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Input, Textarea, Select } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
+import { toast } from '@/components/ui/Toast'
 import {
   OPTION_KEYS,
   normalizeAnswer,
@@ -72,6 +73,9 @@ export function QuestionForm({ categories, initial, onSave, onCancel, saving }: 
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [imageError, setImageError] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [dragOverImage, setDragOverImage] = useState(false)
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
   const set = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -96,6 +100,41 @@ export function QuestionForm({ categories, initial, onSave, onCancel, saving }: 
   function handleToggleCorrectOption(key: AnswerOptionKey) {
     const next = toggleAnswerOption(form.correct_answer, key) ?? ''
     set('correct_answer', next)
+  }
+
+  async function handleImageFileUpload(file: File) {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+    if (!allowed.includes(file.type)) {
+      toast.error('Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, atau GIF.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ukuran file terlalu besar. Maksimal 5 MB.')
+      return
+    }
+
+    setUploadingImage(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await fetch('/api/admin/upload-image', {
+        method: 'POST',
+        body: formData,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error ?? 'Gagal mengunggah gambar')
+        return
+      }
+      set('image_url', data.url)
+      setImageError(false)
+      toast.success('Gambar berhasil diunggah')
+    } catch {
+      toast.error('Koneksi bermasalah saat mengunggah gambar')
+    } finally {
+      setUploadingImage(false)
+      if (imageInputRef.current) imageInputRef.current.value = ''
+    }
   }
 
   function validate(): boolean {
@@ -200,28 +239,104 @@ export function QuestionForm({ categories, initial, onSave, onCancel, saving }: 
         rows={3}
       />
 
-      <Input
-        label="URL Gambar (opsional)"
-        value={form.image_url}
-        onChange={(e) => { set('image_url', e.target.value); setImageError(false) }}
-        placeholder="https://example.com/gambar.jpg"
-      />
+      <div className="space-y-3">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+          Gambar Soal (opsional)
+        </label>
 
-      {form.image_url && !imageError && (
-        <div className="relative h-32 w-full rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
-          <Image
-            src={form.image_url}
-            alt="Pratinjau gambar"
-            fill
-            className="object-contain"
-            onError={() => setImageError(true)}
-            unoptimized
+        {/* Upload file zone */}
+        <div
+          onClick={() => !uploadingImage && imageInputRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDragOverImage(true) }}
+          onDragLeave={() => setDragOverImage(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragOverImage(false)
+            const file = e.dataTransfer.files?.[0]
+            if (file && !uploadingImage) handleImageFileUpload(file)
+          }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && !uploadingImage && imageInputRef.current?.click()}
+          className={`flex flex-col sm:flex-row items-center justify-center gap-3 p-4 rounded-lg border-2 border-dashed transition-colors ${
+            uploadingImage
+              ? 'border-primary-300 bg-primary-50/50 dark:bg-primary-950/30 cursor-wait'
+              : dragOverImage
+              ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/40 cursor-pointer'
+              : 'border-gray-300 dark:border-gray-700 hover:border-primary-400 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer'
+          }`}
+        >
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) handleImageFileUpload(file)
+            }}
           />
+          {uploadingImage ? (
+            <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
+              Mengunggah gambar...
+            </span>
+          ) : (
+            <>
+              <svg className="w-6 h-6 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <div className="text-center sm:text-left">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+                  Klik atau seret file gambar ke sini
+                </p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  JPG, PNG, WEBP, GIF (maks. 5 MB)
+                </p>
+              </div>
+            </>
+          )}
         </div>
-      )}
-      {form.image_url && imageError && (
-        <p className="text-xs text-red-500">Gagal memuat gambar. Periksa URL.</p>
-      )}
+
+        {/* Or paste URL */}
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Input
+              label="Atau tempel URL Gambar"
+              value={form.image_url}
+              onChange={(e) => { set('image_url', e.target.value); setImageError(false) }}
+              placeholder="https://example.com/gambar.jpg"
+            />
+          </div>
+          {form.image_url && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => { set('image_url', ''); setImageError(false) }}
+              className="mb-0.5 text-red-600 border-red-200 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/40"
+            >
+              Hapus
+            </Button>
+          )}
+        </div>
+
+        {form.image_url && !imageError && (
+          <div className="relative h-36 w-full rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+            <Image
+              src={form.image_url}
+              alt="Pratinjau gambar"
+              fill
+              className="object-contain"
+              onError={() => setImageError(true)}
+              unoptimized
+            />
+          </div>
+        )}
+        {form.image_url && imageError && (
+          <p className="text-xs text-red-500">Gagal memuat gambar. Periksa URL atau unggah ulang file.</p>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input label="Opsi A" value={form.option_a} onChange={(e) => set('option_a', e.target.value)} error={errors.option_a} required />
@@ -273,12 +388,11 @@ export function QuestionForm({ categories, initial, onSave, onCancel, saving }: 
               )
             })}
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Penilaian parsial aktif: poin = max(0, (benar dipilih − salah dipilih) / jumlah kunci benar).
-            {selectedCorrectKeys.length > 0 && (
-              <> Terpilih: <strong className="text-gray-700 dark:text-gray-200">{selectedCorrectKeys.join(', ')}</strong>.</>
-            )}
-          </p>
+          {selectedCorrectKeys.length > 0 && (
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Terpilih: <strong className="text-gray-700 dark:text-gray-200">{selectedCorrectKeys.join(', ')}</strong>.
+            </p>
+          )}
           {errors.correct_answer && (
             <p className="text-xs text-red-500">{errors.correct_answer}</p>
           )}
@@ -296,10 +410,10 @@ export function QuestionForm({ categories, initial, onSave, onCancel, saving }: 
       />
 
       <div className="flex justify-end gap-3 pt-2">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={saving || uploadingImage}>
           Batal
         </Button>
-        <Button type="submit" loading={saving}>
+        <Button type="submit" loading={saving} disabled={uploadingImage}>
           {initial?.id ? 'Simpan Perubahan' : 'Tambah Soal'}
         </Button>
       </div>
